@@ -27,6 +27,7 @@ import {
   getVertexRegionForModel,
   isEnvTruthy,
 } from '../../utils/envUtils.js'
+import { createCopilotFetch } from '../copilot/copilotFetch.js'
 
 const importRuntimeModule = new Function(
   'specifier',
@@ -337,6 +338,38 @@ export async function getAnthropicClient({
     }
     // we have always been lying about the return type - this doesn't support batching or models
     return new AnthropicVertex(vertexArgs) as unknown as Anthropic
+  }
+
+  // ── GitHub Copilot provider ──
+  if (isEnvTruthy(process.env.CLAUDE_CODE_USE_COPILOT)) {
+    logForDebugging('[API:copilot] Using GitHub Copilot provider')
+    const copilotFetch = createCopilotFetch()
+    const clientConfig: ConstructorParameters<typeof Anthropic>[0] = {
+      // The SDK requires an apiKey but Copilot auth is handled entirely
+      // inside the custom fetch wrapper.  Pass a dummy key so the SDK
+      // doesn't throw on construction.
+      apiKey: 'copilot-managed',
+      ...ARGS,
+      fetch: copilotFetch as ClientOptions['fetch'],
+      ...(isDebugToStdErr() && { logger: createStderrLogger() }),
+    }
+    return new Anthropic(clientConfig)
+  }
+
+  // ── GitHub Copilot provider ──
+  if (isEnvTruthy(process.env.CLAUDE_CODE_USE_COPILOT)) {
+    logForDebugging('[API:copilot] Using GitHub Copilot provider')
+    const copilotFetch = createCopilotFetch()
+    const copilotClientConfig: ConstructorParameters<typeof Anthropic>[0] = {
+      // The SDK requires an apiKey but Copilot auth is handled entirely
+      // inside the custom fetch wrapper.  Pass a dummy key so the SDK
+      // doesn't throw on construction.
+      apiKey: 'copilot-managed',
+      ...ARGS,
+      fetch: copilotFetch as ClientOptions['fetch'],
+      ...(isDebugToStdErr() && { logger: createStderrLogger() }),
+    }
+    return new Anthropic(copilotClientConfig)
   }
 
   // Determine authentication method based on available tokens
